@@ -1,8 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
-from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sse_starlette.sse import EventSourceResponse
-from fastapi.staticfiles import StaticFiles
 import re, io, csv, os, time, asyncio
 from PyPDF2 import PdfReader
 
@@ -11,13 +10,14 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 app = FastAPI(title="AWB Extractor")
 
+# CORS so frontend (Vercel) can talk to backend (Render)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"],  # in production, restrict to your Vercel domain
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Type"],
+    expose_headers=["Content-Disposition"],
 )
 
 order_regex = re.compile(r"\bOD\d{8,25}\b")
@@ -108,11 +108,3 @@ async def extract_awb(request: Request, file: UploadFile = File(...)):
 
     headers = {"Content-Disposition": 'attachment; filename="orders_awb.csv"'}
     return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers=headers)
-
-# === Serve React Frontend (after npm run build) ===
-if os.path.exists("build"):
-    app.mount("/static", StaticFiles(directory="build/static"), name="static")
-
-    @app.get("/")
-    async def serve_react():
-        return FileResponse("build/index.html")
